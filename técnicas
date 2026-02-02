@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="es" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Técnicas de Estudio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    
+    * {
+      font-family: 'Poppins', sans-serif;
+    }
+    
+    .card-container {
+      perspective: 1000px;
+    }
+    
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+      transform-style: preserve-3d;
+    }
+    
+    .card-inner.flipped {
+      transform: rotateY(180deg);
+    }
+    
+    .card-face {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      border-radius: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+    
+    .card-back {
+      transform: rotateY(180deg);
+    }
+    
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateX(100px) scale(0.8);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+    }
+    
+    @keyframes slideOut {
+      from {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+      }
+      to {
+        opacity: 0;
+        transform: translateX(-100px) scale(0.8);
+      }
+    }
+    
+    @keyframes confetti {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(-100px) rotate(720deg); opacity: 0; }
+    }
+    
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+    }
+    
+    .card-animate-in {
+      animation: slideIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+    
+    .card-animate-out {
+      animation: slideOut 0.4s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+    
+    .confetti-piece {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      animation: confetti 1s ease-out forwards;
+    }
+    
+    .progress-fill {
+      transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    .streak-badge {
+      animation: pulse 0.5s ease-in-out;
+    }
+    
+    .score-popup {
+      animation: scoreFloat 0.8s ease-out forwards;
+    }
+    
+    @keyframes scoreFloat {
+      0% { opacity: 1; transform: translateY(0) scale(1); }
+      100% { opacity: 0; transform: translateY(-30px) scale(1.2); }
+    }
+    
+    .star {
+      display: inline-block;
+      transition: all 0.3s ease;
+    }
+    
+    .star.earned {
+      animation: pulse 0.5s ease-in-out;
+    }
+
+    .benefit-item {
+      animation: slideIn 0.5s ease-out forwards;
+    }
+
+    .benefit-item:nth-child(2) {
+      animation-delay: 0.1s;
+    }
+
+    .benefit-item:nth-child(3) {
+      animation-delay: 0.2s;
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full m-0 overflow-auto">
+  <div id="app" class="min-h-full w-full flex flex-col items-center justify-center p-4" style="background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%);"><!-- Header -->
+   <div class="w-full max-w-2xl mb-6">
+    <h1 id="deck-title" class="text-2xl md:text-3xl font-extrabold text-center text-white mb-2">📚 Técnicas de Estudio</h1>
+    <p id="encouragement" class="text-center text-blue-300 font-semibold text-sm">¡Domina el arte de estudiar!</p>
+   </div><!-- Stats Bar -->
+   <div class="w-full max-w-2xl bg-white/10 backdrop-blur-sm rounded-2xl p-4 mb-6">
+    <div class="flex justify-between items-center mb-3">
+     <div class="flex items-center gap-2"><span class="text-yellow-400 text-xl">⭐</span> <span id="score" class="text-white font-bold text-lg">0</span> <span class="text-white/60 text-sm">pts</span>
+     </div>
+     <div id="streak-container" class="flex items-center gap-2 px-3 py-1 bg-orange-500/20 rounded-full"><span class="text-orange-400">🔥</span> <span id="streak" class="text-orange-400 font-bold">0</span>
+     </div>
+     <div class="flex items-center gap-2"><span class="text-green-400 text-xl">✓</span> <span id="correct-count" class="text-white font-bold">0</span> <span class="text-white/60 text-sm">/ <span id="total-count">5</span></span>
+     </div>
+    </div><!-- Progress Bar -->
+    <div class="w-full bg-white/20 rounded-full h-3 overflow-hidden">
+     <div id="progress-bar" class="progress-fill h-full bg-gradient-to-r from-blue-400 to-cyan-400 rounded-full" style="width: 0%"></div>
+    </div>
+    <p id="progress-text" class="text-white/60 text-xs text-center mt-2">Tarjeta 1 de 5</p>
+   </div><!-- Card Area -->
+   <div id="card-area" class="w-full max-w-2xl">
+    <div class="card-container w-full h-72 md:h-80 cursor-pointer mb-6" onclick="flipCard()">
+     <div id="card" class="card-inner card-animate-in"><!-- Front - Nombre de la técnica -->
+      <div class="card-face bg-gradient-to-br from-indigo-500 to-blue-600 shadow-2xl shadow-indigo-500/30"><span class="text-5xl mb-4" id="card-emoji">📖</span>
+       <p class="text-white text-3xl md:text-4xl font-bold text-center" id="card-technique">Pomodoro</p>
+       <p class="text-white/70 text-sm mt-4">Toca para ver la definición</p>
+      </div><!-- Back - Definición y beneficios -->
+      <div class="card-back card-face bg-gradient-to-br from-teal-500 to-emerald-600 shadow-2xl shadow-teal-500/30 overflow-y-auto">
+       <div class="w-full">
+        <p class="text-white text-2xl md:text-3xl font-bold text-center mb-3" id="card-definition">Intervalos de 25 minutos</p>
+        <div class="text-white/90 text-sm space-y-2">
+         <p id="card-description" class="text-center leading-relaxed mb-3">Trabaja durante 25 minutos concentrado, luego descansa 5. Después de 4 ciclos, descansa 15-30 minutos.</p>
+         <div id="benefits-container" class="space-y-2">
+          <div class="benefit-item bg-white/10 rounded-lg p-2">
+           ✓ Aumenta la concentración
+          </div>
+          <div class="benefit-item bg-white/10 rounded-lg p-2">
+           ✓ Reduce la fatiga mental
+          </div>
+          <div class="benefit-item bg-white/10 rounded-lg p-2">
+           ✓ Mejora la productividad
+          </div>
+         </div>
+        </div>
+       </div>
+      </div>
+     </div>
+    </div><!-- Hint Button -->
+    <div class="flex justify-center mb-4"><button id="hint-btn" class="px-4 py-2 bg-white/10 hover:bg-white/20 text-white/80 rounded-full text-sm transition-all flex items-center gap-2" onclick="showHint()"> <span>💡</span> Pista (<span id="hints-left">3</span> restantes) </button>
+    </div><!-- Hint Display -->
+    <div id="hint-display" class="hidden text-center mb-4 p-3 bg-yellow-500/20 rounded-xl">
+     <p class="text-yellow-300 text-sm" id="hint-text"></p>
+    </div><!-- Action Buttons -->
+    <div id="action-buttons" class="flex justify-center gap-4"><button onclick="markAnswer(false)" class="group flex items-center gap-2 px-6 py-3 bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white rounded-xl font-semibold transition-all duration-300 transform hover:scale-105"> <span class="text-xl">❌</span> <span>No lo sé</span> </button> <button onclick="markAnswer(true)" class="group flex items-center gap-2 px-6 py-3 bg-emerald-500/20 hover:bg-emerald-500 text-emerald-400 hover:text-white rounded-xl font-semibold transition-all duration-300 transform hover:scale-105"> <span class="text-xl">✅</span> <span>¡Lo sé!</span> </button>
+    </div>
+   </div><!-- Completion Screen -->
+   <div id="completion-screen" class="hidden w-full max-w-2xl text-center">
+    <div class="bg-white/10 backdrop-blur-sm rounded-3xl p-8">
+     <div class="text-6xl mb-4">
+      🎓
+     </div>
+     <h2 class="text-3xl font-extrabold text-white mb-2">¡Excelente trabajo!</h2>
+     <p class="text-white/70 mb-6">Has dominado estas técnicas de estudio</p>
+     <div class="grid grid-cols-3 gap-4 mb-6">
+      <div class="bg-white/10 rounded-xl p-4">
+       <p class="text-3xl font-bold text-yellow-400" id="final-score">0</p>
+       <p class="text-white/60 text-sm">Puntos</p>
+      </div>
+      <div class="bg-white/10 rounded-xl p-4">
+       <p class="text-3xl font-bold text-green-400" id="final-correct">0</p>
+       <p class="text-white/60 text-sm">Correctas</p>
+      </div>
+      <div class="bg-white/10 rounded-xl p-4">
+       <p class="text-3xl font-bold text-orange-400" id="final-streak">0</p>
+       <p class="text-white/60 text-sm">Mejor racha</p>
+      </div>
+     </div><!-- Stars -->
+     <div class="flex justify-center gap-2 mb-6"><span id="star1" class="star text-4xl text-white/30">⭐</span> <span id="star2" class="star text-4xl text-white/30">⭐</span> <span id="star3" class="star text-4xl text-white/30">⭐</span>
+     </div>
+     <div class="flex flex-col gap-3"><button onclick="restartGame()" class="w-full py-3 bg-gradient-to-r from-indigo-500 to-blue-600 hover:from-indigo-600 hover:to-blue-700 text-white rounded-xl font-bold transition-all transform hover:scale-105"> 🔄 Jugar de nuevo </button> <button onclick="reviewMistakes()" id="review-btn" class="hidden w-full py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-semibold transition-all"> 📚 Repasar errores </button>
+     </div>
+    </div>
+   </div><!-- Confetti Container -->
+   <div id="confetti-container" class="fixed inset-0 pointer-events-none overflow-hidden"></div>
+  </div>
+  <script>
+    const defaultConfig = {
+      deck_title: '📚 Técnicas de Estudio',
+      encouragement_text: '¡Domina el arte de estudiar!',
+      primary_color: '#4f46e5',
+      secondary_color: '#0f172a',
+      text_color: '#ffffff',
+      accent_color: '#10b981',
+      surface_color: '#1e293b',
+      font_family: 'Poppins',
+      font_size: 16
+    };
+
+    let config = { ...defaultConfig };
+
+    const techniques = [
+      {
+        name: 'Pomodoro',
+        emoji: '🍅',
+        definition: 'Intervalos de 25 minutos',
+        description: 'Trabaja durante 25 minutos concentrado, luego descansa 5. Después de 4 ciclos, descansa 15-30 minutos.',
+        benefits: ['Aumenta la concentración', 'Reduce la fatiga mental', 'Mejora la productividad'],
+        hint: 'Lleva el nombre de un temporizador de cocina'
+      },
+      {
+        name: 'Método Feynman',
+        emoji: '🧠',
+        definition: 'Explica para aprender',
+        description: 'Explica un concepto como si enseñaras a alguien. Identifica vacíos en tu comprensión y refuerza el conocimiento.',
+        benefits: ['Mejora comprensión profunda', 'Identifica lagunas mentales', 'Facilita retención'],
+        hint: 'Nombrado por un físico famoso'
+      },
+      {
+        name: 'Mapas Mentales',
+        emoji: '🧭',
+        definition: 'Organiza ideas visualmente',
+        description: 'Crea un diagrama con una idea central y ramifica conceptos relacionados. Usa colores, símbolos e imágenes.',
+        benefits: ['Facilita memorización visual', 'Relaciona conceptos', 'Estimula creatividad'],
+        hint: 'Tony Buzan popularizó esta técnica'
+      },
+      {
+        name: 'Método Cornell',
+        emoji: '📝',
+        definition: 'Sistema de apuntes estructurado',
+        description: 'Divide la página en tres secciones: notas amplias a la derecha, preguntas a la izquierda, y resumen abajo.',
+        benefits: ['Organiza información', 'Facilita repaso', 'Mejoracomprensión'],
+        hint: 'Desarrollado en la Universidad de Cornell'
+      },
+      {
+        name: 'Repetición Espaciada',
+        emoji: '⏰',
+        definition: 'Repite en intervalos crecientes',
+        description: 'Repite el material en intervalos estratégicos: 1 día, 3 días, 1 semana, 2 semanas, 1 mes.',
+        benefits: ['Maximiza retención', 'Previene olvido', 'Eficiente con el tiempo'],
+        hint: 'Basado en la curva del olvido de Ebbinghaus'
+      }
+    ];
+
+    let currentIndex = 0;
+    let isFlipped = false;
+    let score = 0;
+    let streak = 0;
+    let maxStreak = 0;
+    let correctCount = 0;
+    let hintsLeft = 3;
+    let mistakes = [];
+
+    function flipCard() {
+      const card = document.getElementById('card');
+      isFlipped = !isFlipped;
+      if (isFlipped) {
+        card.classList.add('flipped');
+      } else {
+        card.classList.remove('flipped');
+      }
+    }
+
+    function showHint() {
+      if (hintsLeft > 0) {
+        hintsLeft--;
+        document.getElementById('hints-left').textContent = hintsLeft;
+        document.getElementById('hint-display').classList.remove('hidden');
+        document.getElementById('hint-text').textContent = techniques[currentIndex].hint;
+        
+        if (hintsLeft === 0) {
+          document.getElementById('hint-btn').classList.add('opacity-50', 'cursor-not-allowed');
+          document.getElementById('hint-btn').disabled = true;
+        }
+      }
+    }
+
+    function showScorePopup(points) {
+      const popup = document.createElement('div');
+      popup.className = 'fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 pointer-events-none';
+      popup.innerHTML = `<span class="text-4xl font-bold text-yellow-400 score-popup">+${points}</span>`;
+      document.body.appendChild(popup);
+      
+      setTimeout(() => popup.remove(), 800);
+    }
+
+    function createConfetti() {
+      const container = document.getElementById('confetti-container');
+      const colors = ['#4f46e5', '#10b981', '#f59e0b', '#ef4444', '#06b6d4'];
+      
+      for (let i = 0; i < 20; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.left = Math.random() * 100 + '%';
+        piece.style.top = '60%';
+        piece.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        piece.style.animationDelay = Math.random() * 0.3 + 's';
+        container.appendChild(piece);
+        
+        setTimeout(() => piece.remove(), 1500);
+      }
+    }
+
+    function updateBenefits() {
+      const benefitsContainer = document.getElementById('benefits-container');
+      benefitsContainer.innerHTML = techniques[currentIndex].benefits
+        .map(benefit => `<div class="benefit-item bg-white/10 rounded-lg p-2">✓ ${benefit}</div>`)
+        .join('');
+    }
+
+    function markAnswer(correct) {
+      if (correct) {
+        score += 10;
+        streak++;
+        correctCount++;
+        if (streak > maxStreak) maxStreak = streak;
+        
+        showScorePopup(10);
+        createConfetti();
+        
+        const streakContainer = document.getElementById('streak-container');
+        streakContainer.classList.add('streak-badge');
+        setTimeout(() => streakContainer.classList.remove('streak-badge'), 500);
+      } else {
+        streak = 0;
+        mistakes.push(techniques[currentIndex]);
+      }
+      
+      updateStats();
+      nextCard();
+    }
+
+    function updateStats() {
+      document.getElementById('score').textContent = score;
+      document.getElementById('streak').textContent = streak;
+      document.getElementById('correct-count').textContent = correctCount;
+      
+      const progress = ((currentIndex + 1) / techniques.length) * 100;
+      document.getElementById('progress-bar').style.width = progress + '%';
+      document.getElementById('progress-text').textContent = `Tarjeta ${currentIndex + 1} de ${techniques.length}`;
+    }
+
+    function nextCard() {
+      if (currentIndex >= techniques.length - 1) {
+        showCompletion();
+        return;
+      }
+      
+      const card = document.getElementById('card');
+      card.classList.remove('card-animate-in');
+      card.classList.add('card-animate-out');
+      
+      setTimeout(() => {
+        currentIndex++;
+        isFlipped = false;
+        card.classList.remove('flipped');
+        
+        const technique = techniques[currentIndex];
+        document.getElementById('card-technique').textContent = technique.name;
+        document.getElementById('card-emoji').textContent = technique.emoji;
+        document.getElementById('card-definition').textContent = technique.definition;
+        document.getElementById('card-description').textContent = technique.description;
+        updateBenefits();
+        
+        document.getElementById('hint-display').classList.add('hidden');
+        
+        card.classList.remove('card-animate-out');
+        card.classList.add('card-animate-in');
+        
+        updateStats();
+      }, 400);
+    }
+
+    function showCompletion() {
+      document.getElementById('card-area').classList.add('hidden');
+      document.getElementById('completion-screen').classList.remove('hidden');
+      
+      document.getElementById('final-score').textContent = score;
+      document.getElementById('final-correct').textContent = correctCount;
+      document.getElementById('final-streak').textContent = maxStreak;
+      
+      const percentage = (correctCount / techniques.length) * 100;
+      
+      setTimeout(() => {
+        if (percentage >= 40) {
+          document.getElementById('star1').classList.add('earned');
+          document.getElementById('star1').style.color = '#fbbf24';
+        }
+      }, 300);
+      
+      setTimeout(() => {
+        if (percentage >= 70) {
+          document.getElementById('star2').classList.add('earned');
+          document.getElementById('star2').style.color = '#fbbf24';
+        }
+      }, 600);
+      
+      setTimeout(() => {
+        if (percentage >= 100) {
+          document.getElementById('star3').classList.add('earned');
+          document.getElementById('star3').style.color = '#fbbf24';
+        }
+      }, 900);
+      
+      if (mistakes.length > 0) {
+        document.getElementById('review-btn').classList.remove('hidden');
+      }
+      
+      for (let i = 0; i < 50; i++) {
+        setTimeout(() => createConfetti(), i * 50);
+      }
+    }
+
+    function restartGame() {
+      currentIndex = 0;
+      isFlipped = false;
+      score = 0;
+      streak = 0;
+      maxStreak = 0;
+      correctCount = 0;
+      hintsLeft = 3;
+      mistakes = [];
+      
+      document.getElementById('hints-left').textContent = hintsLeft;
+      document.getElementById('hint-btn').classList.remove('opacity-50', 'cursor-not-allowed');
+      document.getElementById('hint-btn').disabled = false;
+      document.getElementById('hint-display').classList.add('hidden');
+      
+      document.getElementById('star1').classList.remove('earned');
+      document.getElementById('star1').style.color = 'rgba(255,255,255,0.3)';
+      document.getElementById('star2').classList.remove('earned');
+      document.getElementById('star2').style.color = 'rgba(255,255,255,0.3)';
+      document.getElementById('star3').classList.remove('earned');
+      document.getElementById('star3').style.color = 'rgba(255,255,255,0.3)';
+      
+      const technique = techniques[0];
+      document.getElementById('card-technique').textContent = technique.name;
+      document.getElementById('card-emoji').textContent = technique.emoji;
+      document.getElementById('card-definition').textContent = technique.definition;
+      document.getElementById('card-description').textContent = technique.description;
+      updateBenefits();
+      
+      const card = document.getElementById('card');
+      card.classList.remove('flipped');
+      
+      updateStats();
+      
+      document.getElementById('completion-screen').classList.add('hidden');
+      document.getElementById('card-area').classList.remove('hidden');
+    }
+
+    function reviewMistakes() {
+      if (mistakes.length === 0) return;
+      
+      const mistakeNames = mistakes.map(m => m.name);
+      const filteredTechniques = techniques.filter(t => mistakeNames.includes(t.name));
+      
+      techniques.length = 0;
+      techniques.push(...filteredTechniques);
+      
+      document.getElementById('total-count').textContent = techniques.length;
+      
+      restartGame();
+    }
+
+    function applyConfig(cfg) {
+      const customFont = cfg.font_family || defaultConfig.font_family;
+      const baseFont = 'Poppins, sans-serif';
+      document.body.style.fontFamily = `${customFont}, ${baseFont}`;
+      
+      document.getElementById('deck-title').textContent = cfg.deck_title || defaultConfig.deck_title;
+      document.getElementById('encouragement').textContent = cfg.encouragement_text || defaultConfig.encouragement_text;
+      
+      const baseSize = cfg.font_size || defaultConfig.font_size;
+      document.getElementById('deck-title').style.fontSize = `${baseSize * 1.75}px`;
+      document.getElementById('encouragement').style.fontSize = `${baseSize * 0.875}px`;
+    }
+
+    window.elementSdk.init({
+      defaultConfig,
+      onConfigChange: async (cfg) => {
+        config = { ...defaultConfig, ...cfg };
+        applyConfig(config);
+      },
+      mapToCapabilities: (cfg) => ({
+        recolorables: [
+          {
+            get: () => cfg.surface_color || defaultConfig.surface_color,
+            set: (v) => { cfg.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); }
+          },
+          {
+            get: () => cfg.secondary_color || defaultConfig.secondary_color,
+            set: (v) => { cfg.secondary_color = v; window.elementSdk.setConfig({ secondary_color: v }); }
+          },
+          {
+            get: () => cfg.text_color || defaultConfig.text_color,
+            set: (v) => { cfg.text_color = v; window.elementSdk.setConfig({ text_color: v }); }
+          },
+          {
+            get: () => cfg.primary_color || defaultConfig.primary_color,
+            set: (v) => { cfg.primary_color = v; window.elementSdk.setConfig({ primary_color: v }); }
+          },
+          {
+            get: () => cfg.accent_color || defaultConfig.accent_color,
+            set: (v) => { cfg.accent_color = v; window.elementSdk.setConfig({ accent_color: v }); }
+          }
+        ],
+        borderables: [],
+        fontEditable: {
+          get: () => cfg.font_family || defaultConfig.font_family,
+          set: (v) => { cfg.font_family = v; window.elementSdk.setConfig({ font_family: v }); }
+        },
+        fontSizeable: {
+          get: () => cfg.font_size || defaultConfig.font_size,
+          set: (v) => { cfg.font_size = v; window.elementSdk.setConfig({ font_size: v }); }
+        }
+      }),
+      mapToEditPanelValues: (cfg) => new Map([
+        ['deck_title', cfg.deck_title || defaultConfig.deck_title],
+        ['encouragement_text', cfg.encouragement_text || defaultConfig.encouragement_text]
+      ])
+    });
+
+    updateStats();
+    updateBenefits();
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9c7af8d892b64ffb',t:'MTc3MDA0ODc2Ny4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
